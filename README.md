@@ -220,44 +220,6 @@ SD card   -> Raspberry Pi Zero 2 W
 Power on  -> ACT LED blinking
 ```
 
-***
-
-## Engineering Value
-
-This repository is a strong portfolio project for roles involving:
-- Embedded systems
-- Firmware development
-- Board support package work
-- Silicon bring-up
-- Platform initialization
-- Low-level ARM software engineering
-
-It highlights the ability to work in an environment where debugging depends on **understanding the architecture**, not on high-level tooling.
-
-***
-
-## Next Phase
-
-The next milestone is to bring up the **Mini UART** and stream serial debug output to a host machine, enabling real runtime visibility beyond LED-only validation.
-
-Planned progression:
-- UART initialization
-- Transmit routine implementation
-- Basic debug logging
-- Fault isolation through serial output
-
-***
-
-## Showcase Ideas
-
-For GitHub, LinkedIn, or resume projects, this repository is best presented with:
-- A short hardware demo video
-- One architecture diagram or boot flow diagram
-- A screenshot of the Linux build terminal
-- A brief explanation of why `0x80000` matters
-- A note on why secondary cores must be parked
-
-***
 
 ## Tags
 
