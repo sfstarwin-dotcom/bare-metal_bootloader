@@ -1,115 +1,211 @@
-# Raspberry Pi Zero 2 W Bare-Metal Bootloader (Phase 1: LED Hardware Validation)
+# 🚀 Raspberry Pi Zero 2 W Bare-Metal Bootloader
+### Phase 1: LED Hardware Validation
 
-A custom bare-metal application written from scratch in ARMv8 64-bit Assembly and C to control the Broadcom BCM2710A1 system-on-chip directly, completely bypassing the Linux operating system.
 
-## Project Objective
 
-This phase validates a complete bare-metal development pipeline on the Raspberry Pi Zero 2 W by blinking the onboard ACT LED.
 
-It demonstrates:
-- Successful cross-compilation for ARM Cortex-A53 using a freestanding toolchain.
-- Precise boot image placement at address `0x80000` using a custom linker script.
-- Direct memory-mapped I/O (MMIO) register access without kernel drivers or OS abstractions.
 
-## Boot Chain Overview
 
-The Raspberry Pi Zero 2 W follows a GPU-first boot sequence:
 
-1. **ROM Stage**: The VideoCore IV GPU starts first and executes internal boot ROM code.
-2. **`bootcode.bin` Stage**: The ROM reads the FAT32 boot partition and loads `bootcode.bin`.
-3. **`start.elf` Stage**: GPU firmware initializes SDRAM and parses boot configuration.
-4. **ARM Handoff**: With `arm_64bit=1` in `config.txt`, the GPU loads `kernel8.img` into RAM at `0x80000` and releases ARM Core 0 to begin execution.
+A custom **bare-metal firmware project** built from scratch for the **Raspberry Pi Zero 2 W**, written in **ARMv8 64-bit Assembly** and **C**, running directly on the **Broadcom BCM2710A1 SoC** without Linux, without drivers, and without any operating system abstraction.
 
-## Repository Layout
+***
+
+## 🎯 Project Objective
+
+This phase exists to validate a complete low-level hardware bring-up pipeline by blinking the onboard **ACT LED** directly from bare-metal code.
+
+### ✅ What this proves
+- **Toolchain validation** — successful cross-compilation for ARM Cortex-A53.
+- **Boot precision** — binary loaded at the exact firmware handoff address `0x80000`.
+- **Low-level control** — direct memory-mapped I/O access to GPIO registers.
+- **Startup engineering** — manual stack setup, `.bss` clearing, and multicore handling.
+
+***
+
+## 🧠 Why this project matters
+
+This project demonstrates practical skills expected in:
+- Embedded systems engineering
+- Firmware development
+- Board bring-up and platform initialization
+- Low-level ARM programming
+- Bare-metal debugging and hardware validation
+
+It shows the ability to work **close to the silicon**, where there are no logs, no shell, and no safety net.
+
+***
+
+## 🛠️ System Architecture & Boot Chain
+
+The Raspberry Pi Zero 2 W follows a **GPU-first boot process**, which makes early boot understanding especially important.
+
+### Boot sequence
+1. **ROM Stage** — The VideoCore IV GPU starts first and executes internal boot ROM.
+2. **`bootcode.bin`** — The ROM reads the FAT32 boot partition and loads `bootcode.bin`.
+3. **`start.elf`** — GPU firmware initializes SDRAM and processes boot configuration.
+4. **ARM Handoff** — With `arm_64bit=1` in `config.txt`, the GPU loads `kernel8.img` to RAM at `0x80000` and releases ARM Core 0.
+
+***
+
+## 📂 Repository Layout
 
 ```text
 .
 ├── src/
-│   ├── boot.S      # Assembly entry: multicore parking, stack setup, BSS clearing
-│   └── main.c      # GPIO MMIO logic and LED blink loop
-├── linker.ld       # Linker script placing code at 0x80000
-├── .gitignore      # Ignore object files, ELF files, and local build output
+│   ├── boot.S      # Assembly entry point
+│   └── main.c      # GPIO register logic and LED blink loop
+├── linker.ld       # Linker script mapping code to 0x80000
+├── .gitignore      # Ignore build artifacts
 └── README.md
 ```
 
-## Technical Highlights
+***
 
-### 1. Assembly Entry Point (`src/boot.S`)
+## 🔍 Deep Technical Breakdown
 
-The processor starts in a raw hardware state, so early initialization must be done in Assembly before calling C code.
+### 1️⃣ `src/boot.S` — Assembly Startup Layer
 
-Key responsibilities:
-- Read `mpidr_el1` to identify the current CPU core.
-- Allow only Core 0 to continue execution.
-- Park Cores 1-3 in an infinite `wfe` loop to avoid race conditions.
-- Initialize the stack pointer.
-- Clear the `.bss` section manually so uninitialized global variables start at zero.
+This file handles the earliest stage of execution before C code is safe to run.
 
-### 2. Main Runtime Logic (`src/main.c`)
+#### Responsibilities
+- Read `mpidr_el1` to identify the current core.
+- Allow only **Core 0** to continue execution.
+- Park **Cores 1-3** inside an infinite `wfe` loop.
+- Initialize the **stack pointer** manually.
+- Clear the `.bss` memory section so global variables start in a known zeroed state.
 
-The C file performs direct GPIO control using Broadcom MMIO registers.
+***
 
-Core concepts used:
+### 2️⃣ `src/main.c` — GPIO Runtime Logic
+
+This file performs direct hardware register access using **MMIO**.
+
+#### Key details
 - Peripheral base address: `0x3F000000`
-- `volatile` pointers to prevent the compiler from optimizing away hardware accesses.
-- Bitwise register operations to configure GPIO 29 as output.
-- Direct writes to `GPSET0` and `GPCLR0` to toggle the ACT LED.
-- A simple delay loop to create a visible blink pattern.
+- Uses `volatile` pointers for hardware-safe register access.
+- Configures **GPIO 29** as output through function select registers.
+- Writes to `GPSET0` and `GPCLR0` for LED ON/OFF control.
+- Uses a simple software delay loop to make the blink visible.
 
-### 3. Linker Script (`linker.ld`)
+***
 
-The linker script ensures the boot entry section is placed exactly where the Raspberry Pi firmware expects it.
+### 3️⃣ `linker.ld` — Memory Layout Control
 
-This is critical because the GPU loads `kernel8.img` to physical address `0x80000`, and execution must begin at the correct location immediately after reset release.
+The linker script guarantees that the boot entry section is placed exactly where Raspberry Pi firmware expects it.
 
-## Expected Hardware Output
+#### Critical requirement
+- The firmware loads `kernel8.img` into RAM at:
 
-After copying the required boot files to the SD card and powering the Raspberry Pi Zero 2 W:
-- The ACT LED should begin blinking continuously.
-- The blink confirms that the boot chain, linker placement, stack setup, `.bss` initialization, and GPIO register access are all functioning correctly.
+```c
+0x80000
+```
 
-## Files to Push to GitHub
+If the binary layout is wrong, execution fails immediately.
 
-These are the source files that belong in the repository:
+***
+
+## ⚡ Hardware Interaction Model
+
+This project uses **memory-mapped I/O**, where hardware registers are accessed like normal memory addresses.
+
+### MMIO concept
+```c
+Peripheral Base = 0x3F000000
+```
+
+By writing directly to GPIO control registers, the CPU changes the physical voltage state on the LED pin without any operating system involvement.
+
+***
+
+## 🚦 Expected Output
+
+After preparing the SD card and powering the board:
+- The ACT LED should start blinking continuously.
+- The blink should be stable and rhythmic.
+- This confirms the boot chain, memory map, GPIO setup, and runtime loop are working correctly.
+
+***
+
+## 📦 Files to Push to GitHub
+
+### Source files
 - `src/boot.S`
 - `src/main.c`
 - `linker.ld`
 - `.gitignore`
 - `README.md`
 
-## Files for SD Card Only
+***
 
-These files are needed on the bootable microSD card but should usually not be committed to the repository:
+## 💾 Files for SD Card Only
+
+These files are needed for hardware boot but should usually **not** be committed to the repository:
 - `bootcode.bin`
 - `start.elf`
 - `config.txt`
 - `kernel8.img`
 
-Example `config.txt`:
-
+### `config.txt`
 ```ini
 arm_64bit=1
 ```
 
-## Build Notes
+***
 
-Typical build flow:
-1. Assemble `boot.S`
-2. Compile `main.c` in freestanding mode
-3. Link using `linker.ld`
-4. Convert the ELF output into raw binary as `kernel8.img`
-5. Copy `kernel8.img` and required firmware files to the FAT32 boot partition
+## 🧪 Build Flow
 
-## Why This Project Matters
+```text
+boot.S  --> assemble
+main.c  --> compile
+         --> link with linker.ld
+         --> generate kernel8.img
+         --> copy to SD card
+         --> power on Raspberry Pi
+         --> ACT LED blinks
+```
 
-This project demonstrates practical low-level systems engineering skills relevant to embedded, firmware, and platform bring-up roles:
-- Bare-metal boot flow understanding
-- ARMv8 early startup programming
-- Linker script control
-- Hardware register programming
-- Multicore startup management
-- Debugging without an operating system
+***
 
-## Next Phase
+## 👔 Recruiter Value
 
-The next logical step is to initialize the Mini UART and transmit serial debug output to a host machine, replacing LED-only validation with real runtime diagnostics.
+This project highlights:
+- **ARMv8 startup understanding**
+- **Custom linker script usage**
+- **Bare-metal execution flow**
+- **GPIO register programming**
+- **Multicore boot management**
+- **Low-level debugging discipline**
+
+It is a strong proof-of-work project for roles in **embedded systems**, **firmware**, **platform bring-up**, and **low-level software engineering**.
+
+***
+
+## 🔮 Next Phase
+
+The next step is to initialize the **Mini UART** and send serial output to a host machine for real-time debugging, moving beyond LED-only validation.
+
+***
+
+## 📸 Suggested Demo Content
+
+For a project demo video or LinkedIn post, capture:
+- Linux terminal build process
+- SD card boot partition setup
+- Power-on sequence
+- ACT LED blinking in real hardware
+- Short explanation of how the bootloader works
+
+***
+
+## 🏷️ Tags
+
+`#EmbeddedSystems` `#BareMetal` `#FirmwareEngineering` `#ARMv8` `#RaspberryPi` `#LowLevelProgramming` `#AArch64`
+
+***
+
+## ⭐ Final Note
+
+This is not just an LED blink project.
+
+It is a **hardware validation milestone** proving that the complete path from **cross-compilation** to **raw silicon execution** is working successfully.
